@@ -50,10 +50,24 @@ app.get("/", (req, res) => {
 });
 
 // GET all users (protected)
-// This route is protected by the `authenticateToken` middleware so only
-// requests with a valid JWT can access the list of users.
-// Passwords are excluded from results for security.
-app.get("/users", authenticateToken, async (req, res) => {
+// This route is protected by the `authenticateToken` middleware and
+// an additional `requireAdmin` middleware which ensures only users
+// with the `admin` role can access the list.
+
+// Middleware: ensure requester is admin
+async function requireAdmin(req, res, next) {
+  try {
+    const requester = await User.findById(req.userId).select("role");
+    if (!requester) return res.status(401).json({ message: "User not found" });
+    if (requester.role !== "admin")
+      return res.status(403).json({ message: "Forbidden: admin only" });
+    next();
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+}
+
+app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
   try {
     const users = await User.find().select("-password");
     res.json(users);

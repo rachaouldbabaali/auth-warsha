@@ -14,6 +14,12 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // role: 'member' or 'admin' (default: member)
+  role: {
+    type: String,
+    enum: ["member", "admin"],
+    default: "member",
+  },
   createdAt: {
     type: Date,
     default: Date.now,
