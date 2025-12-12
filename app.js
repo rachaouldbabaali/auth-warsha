@@ -4,6 +4,7 @@ import "dotenv/config"; // loads variables from .env into process.env
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; // JSON Web Token library
 import User from "./models/User.js";
+import Product from "./models/Product.js";
 
 const app = express();
 
@@ -73,6 +74,35 @@ app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+// -----------------------------
+// Products
+// -----------------------------
+// GET /products - any authenticated user can view products
+app.get("/products", authenticateToken, async (req, res) => {
+  try {
+    const products = await Product.find();
+    res.json(products);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// POST /products - only admins can add products
+app.post("/products", authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { name, description, price } = req.body;
+    if (!name || price == null) {
+      return res.status(400).json({ message: "name and price are required" });
+    }
+
+    const product = new Product({ name, description, price });
+    const saved = await product.save();
+    res.status(201).json(saved);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
   }
 });
 
