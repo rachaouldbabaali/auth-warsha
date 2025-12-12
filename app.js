@@ -1,6 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import "dotenv/config";
+import bcrypt from "bcrypt";
 import User from "./models/User.js";
 
 const app = express();
@@ -38,13 +39,16 @@ app.get("/users", async (req, res) => {
 
 // POST create new user
 app.post("/users", async (req, res) => {
-  const user = new User({
-    name: req.body.name,
-    email: req.body.email,
-    password: req.body.password,
-  });
-
   try {
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(req.body.password, salt);
+
+    const user = new User({
+      name: req.body.name,
+      email: req.body.email,
+      password: hashedPassword,
+    });
+
     const newUser = await user.save();
     res.status(201).json(newUser);
   } catch (err) {
