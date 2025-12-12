@@ -1,18 +1,20 @@
 import express from "express";
 import mongoose from "mongoose";
-import "dotenv/config";
+import "dotenv/config"; // loads variables from .env into process.env
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"; // JSON Web Token library
 import User from "./models/User.js";
 
 const app = express();
 
-// Middleware
+// Middleware: parse JSON bodies
 app.use(express.json());
 
-// MongoDB Connection
+// MongoDB connection URI (from .env or default local DB)
 const mongoURI =
   process.env.MONGODB_URI || "mongodb://localhost:27017/auth-warsha";
 
+// Connect to MongoDB
 mongoose
   .connect(mongoURI)
   .then(() => {
@@ -22,15 +24,38 @@ mongoose
     console.error("MongoDB connection error:", err);
   });
 
+// -----------------------------
+// Authentication middleware
+// -----------------------------
+// This middleware reads the `Authorization` header (Bearer token),
+// verifies the token using `JWT_SECRET` and attaches the `userId` to
+// `req.userId` for downstream handlers.
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1]; // Bearer <token>
+
+  if (!token) return res.status(401).json({ message: "Token required" });
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, payload) => {
+    if (err)
+      return res.status(403).json({ message: "Invalid or expired token" });
+    req.userId = payload.id;
+    next();
+  });
+}
+
 // Basic Route
 app.get("/", (req, res) => {
   res.json({ message: "Welcome to Auth Warsha API" });
 });
 
-// GET all users
-app.get("/users", async (req, res) => {
+// GET all users (protected)
+// This route is protected by the `authenticateToken` middleware so only
+// requests with a valid JWT can access the list of users.
+// Passwords are excluded from results for security.
+app.get("/users", authenticateToken, async (req, res) => {
   try {
-    const users = await User.find();
+    const users = await User.find().select("-password");
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -38,25 +63,43 @@ app.get("/users", async (req, res) => {
 });
 
 // POST create new user
+// We hash the password in the route handler and return the created user without the password field.
 app.post("/users", async (req, res) => {
   try {
+    const { name, email, password } = req.body;
+    if (!name || !email || !password) {
+      return res
+        .status(400)
+        .json({ message: "name, email and password are required" });
+    }
+
+    // Hash password
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(req.body.password, salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
     const user = new User({
-      name: req.body.name,
-      email: req.body.email,
+      name,
+      email,
       password: hashedPassword,
     });
 
     const newUser = await user.save();
-    res.status(201).json(newUser);
+
+    // Remove password before sending response
+    const userResponse = newUser.toObject();
+    delete userResponse.password;
+
+    res.status(201).json(userResponse);
   } catch (err) {
+    // Duplicate email will cause a Mongo error because of unique index
     res.status(400).json({ message: err.message });
   }
 });
 
 // POST login route
+// Accepts { email, password } in the request body.
+// On success returns a signed JWT which the client should use for
+// authenticated requests (Authorization: Bearer <token>).
 app.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
@@ -66,16 +109,30 @@ app.post("/login", async (req, res) => {
 
   try {
     const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
+    if (!user) return res.status(400).json({ message: "Invalid credentials" });
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    if (!isMatch)
       return res.status(401).json({ message: "Invalid credentials" });
-    }
 
-    return res.json({ message: "You are logged in" });
+    // Sign JWT (make sure JWT_SECRET exists in .env)
+    const token = jwt.sign(
+      { id: user._id },
+      process.env.JWT_SECRET || "default_secret",
+      {
+        expiresIn: "1h",
+      }
+    );
+
+    // Return token and user profile (without password)
+    const userResponse = user.toObject();
+    delete userResponse.password;
+
+    return res.json({
+      message: "You are logged in",
+      token,
+      user: userResponse,
+    });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
