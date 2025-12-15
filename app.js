@@ -3,15 +3,63 @@ import mongoose from "mongoose";
 import "dotenv/config"; // loads variables from .env into process.env
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; // JSON Web Token library
+import multer from "multer";  // Middleware for handling multipart/form-data
+import path from "path"; // Node.js path module
+import { fileURLToPath } from "url";  // To get __dirname in ES modules used to get file path
+import fs from "fs";  // Node.js file system module used to create uploads directory
 import User from "./models/User.js";
 import Product from "./models/Product.js";
 
 const app = express();
 
+// Get __dirname equivalent in ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Create uploads directory if it doesn't exist
+const uploadsDir = path.join(__dirname, "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+// Multer configuration for file uploads
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {  //cb: callback used to specify destination
+    cb(null, "uploads/");
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(
+      null,
+      file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname)
+    );
+  },
+});
+
+// File filter to only accept images
+const fileFilter = (req, file, cb) => {
+  if (file.mimetype.startsWith("image/")) { // acceptedtypes are png, jpg, jpeg, gif, etc.
+    cb(null, true);
+  } else {
+    cb(new Error("Only image files are allowed!"), false);
+  }
+};
+
+const upload = multer({
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+});
+
 // Middleware: parse JSON bodies
 app.use(express.json());
 
-// MongoDB connection URI (from .env or default local DB)
+// Serve static files from uploads directory
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// MongoDB connection URI
 const mongoURI =
   process.env.MONGODB_URI || "mongodb://localhost:27017/auth-warsha";
 
@@ -68,6 +116,12 @@ async function requireAdmin(req, res, next) {
   }
 }
 
+// Basic Route
+app.get("/", (req, res) => {
+  res.json({ message: "Welcome to Auth Warsha API" });
+});
+
+// GET all users (protected)
 app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
   try {
     const users = await User.find().select("-password");
@@ -80,7 +134,6 @@ app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
 // -----------------------------
 // Products
 // -----------------------------
-// GET /products - any authenticated user can view products
 app.get("/products", authenticateToken, async (req, res) => {
   try {
     const products = await Product.find();
@@ -90,7 +143,6 @@ app.get("/products", authenticateToken, async (req, res) => {
   }
 });
 
-// POST /products - only admins can add products
 app.post("/products", authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name, description, price } = req.body;
@@ -106,12 +158,15 @@ app.post("/products", authenticateToken, requireAdmin, async (req, res) => {
   }
 });
 
-// POST create new user
-// We hash the password in the route handler and return the created user without the password field.
-app.post("/users", async (req, res) => {
+// POST create new user with profile picture
+app.post("/users", upload.single("profilePic"), async (req, res) => {
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
+      // Delete uploaded file if validation fails
+      if (req.file) {
+        fs.unlinkSync(req.file.path);
+      }
       return res
         .status(400)
         .json({ message: "name, email and password are required" });
@@ -121,12 +176,18 @@ app.post("/users", async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const user = new User({
+    const userData = {
       name,
       email,
       password: hashedPassword,
-    });
+    };
 
+    // Add profile picture path if uploaded
+    if (req.file) {
+      userData.profilePic = req.file.path;
+    }
+
+    const user = new User(userData);
     const newUser = await user.save();
 
     // Remove password before sending response
@@ -135,15 +196,15 @@ app.post("/users", async (req, res) => {
 
     res.status(201).json(userResponse);
   } catch (err) {
-    // Duplicate email will cause a Mongo error because of unique index
+    // Delete uploaded file if save fails
+    if (req.file) {
+      fs.unlinkSync(req.file.path);
+    }
     res.status(400).json({ message: err.message });
   }
 });
 
 // POST login route
-// Accepts { email, password } in the request body.
-// On success returns a signed JWT which the client should use for
-// authenticated requests (Authorization: Bearer <token>).
 app.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
@@ -179,6 +240,17 @@ app.post("/login", async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ message: err.message });
+  }
+});
+
+// GET current user profile
+app.get("/profile", authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 
