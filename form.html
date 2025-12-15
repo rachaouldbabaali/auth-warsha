@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auth Warsha - Test Form</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .container {
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        overflow: hidden;
+        width: 100%;
+        max-width: 500px;
+      }
+
+      .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        text-align: center;
+      }
+
+      .header h1 {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+      }
+
+      .header p {
+        opacity: 0.9;
+      }
+
+      .form-container {
+        padding: 40px;
+      }
+
+      .tabs {
+        display: flex;
+        margin-bottom: 30px;
+        border-bottom: 2px solid #e2e8f0;
+      }
+
+      .tab {
+        flex: 1;
+        padding: 15px;
+        text-align: center;
+        background: none;
+        border: none;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.3s;
+        position: relative;
+      }
+
+      .tab.active {
+        color: #667eea;
+      }
+
+      .tab.active::after {
+        content: "";
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #667eea;
+      }
+
+      .form {
+        display: none;
+      }
+
+      .form.active {
+        display: block;
+        animation: fadeIn 0.5s ease;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .input-group {
+        margin-bottom: 20px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        color: #475569;
+        font-weight: 500;
+      }
+
+      input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input[type="file"] {
+        width: 100%;
+        padding: 12px 16px;
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 1rem;
+        transition: all 0.3s;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      }
+
+      input[type="file"] {
+        padding: 10px;
+        cursor: pointer;
+      }
+
+      .file-info {
+        margin-top: 5px;
+        font-size: 0.9rem;
+        color: #64748b;
+      }
+
+      .file-preview {
+        margin-top: 10px;
+        max-width: 100px;
+        max-height: 100px;
+        border-radius: 10px;
+        object-fit: cover;
+        display: none;
+      }
+
+      .btn {
+        width: 100%;
+        padding: 15px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-top: 10px;
+      }
+
+      .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+      }
+
+      .btn:active {
+        transform: translateY(0);
+      }
+
+      .message {
+        margin-top: 20px;
+        padding: 15px;
+        border-radius: 10px;
+        text-align: center;
+        display: none;
+      }
+
+      .message.success {
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+        display: block;
+      }
+
+      .message.error {
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+        display: block;
+      }
+
+      .user-info {
+        margin-top: 30px;
+        padding: 20px;
+        background: #f8fafc;
+        border-radius: 10px;
+        display: none;
+      }
+
+      .user-info.active {
+        display: block;
+      }
+
+      .user-info h3 {
+        color: #334155;
+        margin-bottom: 15px;
+      }
+
+      .user-details {
+        font-size: 0.9rem;
+        color: #475569;
+      }
+
+      .profile-pic {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin: 10px 0;
+        border: 3px solid #667eea;
+      }
+
+      .token-display {
+        margin-top: 10px;
+        padding: 10px;
+        background: white;
+        border-radius: 5px;
+        font-family: monospace;
+        font-size: 0.8rem;
+        word-break: break-all;
+        border: 1px solid #e2e8f0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🔐 Auth Warsha</h1>
+        <p>Test Registration & Login with Profile Pictures</p>
+      </div>
+
+      <div class="form-container">
+        <div class="tabs">
+          <button class="tab active" onclick="showForm('register')">
+            Register
+          </button>
+          <button class="tab" onclick="showForm('login')">Login</button>
+          <button class="tab" onclick="showForm('profile')">Profile</button>
+        </div>
+
+        <!-- Register Form -->
+        <div id="register-form" class="form active">
+          <div class="input-group">
+            <label for="reg-name">Full Name</label>
+            <input type="text" id="reg-name" placeholder="Enter your name" />
+          </div>
+          <div class="input-group">
+            <label for="reg-email">Email</label>
+            <input
+              type="email"
+              id="reg-email"
+              placeholder="Enter your email"
+            />
+          </div>
+          <div class="input-group">
+            <label for="reg-password">Password</label>
+            <input
+              type="password"
+              id="reg-password"
+              placeholder="Enter your password"
+            />
+          </div>
+          <div class="input-group">
+            <label for="reg-profile-pic">Profile Picture (Optional)</label>
+            <input
+              type="file"
+              id="reg-profile-pic"
+              accept="image/*"
+              onchange="previewImage(event, 'register')"
+            />
+            <div class="file-info" id="register-file-info"></div>
+            <img
+              id="register-preview"
+              class="file-preview"
+              alt="Profile preview"
+            />
+          </div>
+          <button class="btn" onclick="register()">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="login-form" class="form">
+          <div class="input-group">
+            <label for="login-email">Email</label>
+            <input
+              type="email"
+              id="login-email"
+              placeholder="Enter your email"
+            />
+          </div>
+          <div class="input-group">
+            <label for="login-password">Password</label>
+            <input
+              type="password"
+              id="login-password"
+              placeholder="Enter your password"
+            />
+          </div>
+          <button class="btn" onclick="login()">Login</button>
+        </div>
+
+        <!-- Profile Info -->
+        <div id="profile-form" class="form">
+          <div class="user-info" id="user-info">
+            <h3>👤 User Profile</h3>
+            <div class="user-details" id="user-details"></div>
+          </div>
+          <button class="btn" onclick="getProfile()">Load Profile</button>
+        </div>
+
+        <!-- Messages -->
+        <div class="message" id="message"></div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = "http://localhost:3000";
+      let currentToken = localStorage.getItem("authToken");
+
+      function showForm(formType) {
+        // Update tabs
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+        document
+          .querySelector(`.tab:nth-child(${formType === "register" ? 1 : formType === "login" ? 2 : 3})`)
+          .classList.add("active");
+
+        // Update forms
+        document.querySelectorAll(".form").forEach((form) => {
+          form.classList.remove("active");
+        });
+        document.getElementById(`${formType}-form`).classList.add("active");
+
+        // Clear message
+        clearMessage();
+      }
+
+      function previewImage(event, formType) {
+        const file = event.target.files[0];
+        const previewId = `${formType}-preview`;
+        const fileInfoId = `${formType}-file-info`;
+        const preview = document.getElementById(previewId);
+        const fileInfo = document.getElementById(fileInfoId);
+
+        if (file) {
+          fileInfo.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+          preview.style.display = "block";
+          preview.src = URL.createObjectURL(file);
+        } else {
+          fileInfo.textContent = "";
+          preview.style.display = "none";
+        }
+      }
+
+      function showMessage(text, type) {
+        const messageEl = document.getElementById("message");
+        messageEl.textContent = text;
+        messageEl.className = `message ${type}`;
+      }
+
+      function clearMessage() {
+        const messageEl = document.getElementById("message");
+        messageEl.textContent = "";
+        messageEl.className = "message";
+      }
+
+      async function register() {
+        const name = document.getElementById("reg-name").value.trim();
+        const email = document.getElementById("reg-email").value.trim();
+        const password = document.getElementById("reg-password").value.trim();
+        const profilePic = document.getElementById("reg-profile-pic").files[0];
+
+        if (!name || !email || !password) {
+          showMessage("Please fill in all required fields", "error");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("name", name);
+        formData.append("email", email);
+        formData.append("password", password);
+        if (profilePic) {
+          formData.append("profilePic", profilePic);
+        }
+
+        try {
+          const response = await fetch(`${API_URL}/users`, {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            showMessage(
+              "Registration successful! Please login with your credentials.",
+              "success"
+            );
+            // Clear form
+            document.getElementById("reg-name").value = "";
+            document.getElementById("reg-email").value = "";
+            document.getElementById("reg-password").value = "";
+            document.getElementById("reg-profile-pic").value = "";
+            document.getElementById("register-preview").style.display = "none";
+            document.getElementById("register-file-info").textContent = "";
+
+            // Switch to login tab
+            setTimeout(() => showForm("login"), 2000);
+          } else {
+            showMessage(data.message || "Registration failed", "error");
+          }
+        } catch (error) {
+          showMessage("Error: " + error.message, "error");
+        }
+      }
+
+      async function login() {
+        const email = document.getElementById("login-email").value.trim();
+        const password = document.getElementById("login-password").value.trim();
+
+        if (!email || !password) {
+          showMessage("Please enter email and password", "error");
+          return;
+        }
+
+        try {
+          const response = await fetch(`${API_URL}/login`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ email, password }),
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            currentToken = data.token;
+            localStorage.setItem("authToken", data.token);
+            showMessage("Login successful! Welcome back.", "success");
+
+            // Clear form
+            document.getElementById("login-email").value = "";
+            document.getElementById("login-password").value = "";
+
+            // Update profile display
+            displayUserProfile(data.user);
+
+            // Switch to profile tab
+            setTimeout(() => showForm("profile"), 1500);
+          } else {
+            showMessage(data.message || "Login failed", "error");
+          }
+        } catch (error) {
+          showMessage("Error: " + error.message, "error");
+        }
+      }
+
+      async function getProfile() {
+        if (!currentToken) {
+          showMessage("Please login first", "error");
+          showForm("login");
+          return;
+        }
+
+        try {
+          const response = await fetch(`${API_URL}/profile`, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${currentToken}`,
+            },
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            displayUserProfile(data);
+            showMessage("Profile loaded successfully", "success");
+          } else {
+            showMessage(data.message || "Failed to load profile", "error");
+            if (response.status === 401 || response.status === 403) {
+              localStorage.removeItem("authToken");
+              currentToken = null;
+              showForm("login");
+            }
+          }
+        } catch (error) {
+          showMessage("Error: " + error.message, "error");
+        }
+      }
+
+      function displayUserProfile(user) {
+        const userDetailsEl = document.getElementById("user-details");
+        const userInfoEl = document.getElementById("user-info");
+
+        let profilePicHtml = "";
+        if (user.profilePic) {
+          // If it's a relative path, prepend the API URL
+          const profilePicUrl = user.profilePic.startsWith("http")
+            ? user.profilePic
+            : `${API_URL}/${user.profilePic}`;
+          profilePicHtml = `<img src="${profilePicUrl}" class="profile-pic" alt="Profile Picture">`;
+        }
+
+        userDetailsEl.innerHTML = `
+          ${profilePicHtml}
+          <p><strong>Name:</strong> ${user.name}</p>
+          <p><strong>Email:</strong> ${user.email}</p>
+          <p><strong>Role:</strong> ${user.role}</p>
+          <p><strong>Joined:</strong> ${new Date(
+            user.createdAt
+          ).toLocaleDateString()}</p>
+          <div class="token-display">
+            <strong>Token:</strong> ${currentToken ? currentToken.substring(0, 50) + "..." : "Not logged in"}
+          </div>
+        `;
+
+        userInfoEl.classList.add("active");
+      }
+
+      // Check if user is already logged in on page load
+      document.addEventListener("DOMContentLoaded", () => {
+        if (currentToken) {
+          showForm("profile");
+          getProfile();
+        }
+      });
+    </script>
+  </body>
+</html>
