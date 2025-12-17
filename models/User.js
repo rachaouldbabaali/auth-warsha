@@ -14,7 +14,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  // role: 'member' or 'admin' (default: member)
+  profilePic: {
+    type: String, // Store the file path
+    default: null,
+  },
   role: {
     type: String,
     enum: ["member", "admin"],

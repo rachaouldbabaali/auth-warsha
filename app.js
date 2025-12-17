@@ -3,6 +3,10 @@ import mongoose from "mongoose";
 import "dotenv/config"; // loads variables from .env into process.env
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; // JSON Web Token library
+import multer from "multer";  // Middleware for handling multipart/form-data
+import path from "path"; // Node.js path module
+import { fileURLToPath } from "url";  // To get __dirname in ES modules used to get file path
+import fs from "fs";  // Node.js file system module used to create uploads directory
 import User from "./models/User.js";
 import Product from "./models/Product.js";
 import multer from "multer";
@@ -63,7 +67,10 @@ app.use(
 // Middleware: parse JSON bodies
 app.use(express.json());
 
-// MongoDB connection URI (from .env or default local DB)
+// Serve static files from uploads directory
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// MongoDB connection URI
 const mongoURI =
   process.env.MONGODB_URI || "mongodb://localhost:27017/auth-warsha";
 
@@ -120,6 +127,12 @@ async function requireAdmin(req, res, next) {
   }
 }
 
+// Basic Route
+app.get("/", (req, res) => {
+  res.json({ message: "Welcome to Auth Warsha API" });
+});
+
+// GET all users (protected)
 app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
   try {
     const users = await User.find().select("-password");
@@ -132,7 +145,6 @@ app.get("/users", authenticateToken, requireAdmin, async (req, res) => {
 // -----------------------------
 // Products
 // -----------------------------
-// GET /products - any authenticated user can view products
 app.get("/products", authenticateToken, async (req, res) => {
   try {
     const products = await Product.find();
@@ -142,7 +154,6 @@ app.get("/products", authenticateToken, async (req, res) => {
   }
 });
 
-// POST /products - only admins can add products
 app.post("/products", authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name, description, price } = req.body;
@@ -200,9 +211,6 @@ app.post("/users", upload.single("profilePic"), async (req, res) => {
 });
 
 // POST login route
-// Accepts { email, password } in the request body.
-// On success returns a signed JWT which the client should use for
-// authenticated requests (Authorization: Bearer <token>).
 app.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
