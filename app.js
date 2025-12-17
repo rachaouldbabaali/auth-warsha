@@ -9,6 +9,9 @@ import multer from "multer";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
+import cors from "cors";
+
+
 
 const app = express();
 
@@ -50,7 +53,13 @@ const upload = multer({
 });
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
+app.use(
+  cors({
+    origin: "*", // allow all origins (OK for dev)
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 // Middleware: parse JSON bodies
 app.use(express.json());
 
@@ -184,6 +193,7 @@ app.post("/users", upload.single("profilePic"), async (req, res) => {
     if (req.file) {
       fs.unlinkSync(req.file.path); // delete uploaded file on error
     }
+    console.log("Error creating user:", err);
     // Duplicate email will cause a Mongo error because of unique index
     res.status(400).json({ message: err.message });
   }
@@ -230,6 +240,18 @@ app.post("/login", async (req, res) => {
     return res.status(500).json({ message: err.message });
   }
 });
+
+// add profile route
+app.get("/profile", authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 
 // Start Server
 const PORT = process.env.PORT || 3000;
