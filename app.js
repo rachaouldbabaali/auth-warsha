@@ -5,8 +5,51 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; // JSON Web Token library
 import User from "./models/User.js";
 import Product from "./models/Product.js";
+import multer from "multer";
+import path from "path";
+import { fileURLToPath } from "url";
+import fs from "fs";
 
 const app = express();
+
+// __dirname equivalent in ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+//create uploads directory if not exists
+const uploadDir = path.join(__dirname, "uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir);
+}
+
+// Multer setup for file uploads (e.g., profile pictures)
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    // cb is callback
+    cb(null, "uploads/");
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  },
+});
+
+//filter to allow only images
+function fileFilter(req, file, cb) {
+  if (file.mimetype.startsWith("image/")) {
+    cb(null, true);
+  } else {
+    cb(new Error("Only image files are allowed!"), false);
+  }
+}
+
+const upload = multer({
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: { fileSize: 50 * 1024 * 1024 }, // 5 MB limit
+});
+
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Middleware: parse JSON bodies
 app.use(express.json());
@@ -108,10 +151,13 @@ app.post("/products", authenticateToken, requireAdmin, async (req, res) => {
 
 // POST create new user
 // We hash the password in the route handler and return the created user without the password field.
-app.post("/users", async (req, res) => {
+app.post("/users", upload.single("profilePic"), async (req, res) => {
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
+      if (req.file) {
+        fs.unlinkSync(req.file.path); // delete uploaded file if validation fails
+      }
       return res
         .status(400)
         .json({ message: "name, email and password are required" });
@@ -120,12 +166,12 @@ app.post("/users", async (req, res) => {
     // Hash password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
-
-    const user = new User({
-      name,
-      email,
-      password: hashedPassword,
-    });
+    const userData = { name, email, password: hashedPassword };
+    if (req.file) {
+      console.log("Uploaded file:", req.file);
+      userData.profilePic = req.file.path;
+    }
+    const user = new User(userData);
 
     const newUser = await user.save();
 
@@ -135,6 +181,9 @@ app.post("/users", async (req, res) => {
 
     res.status(201).json(userResponse);
   } catch (err) {
+    if (req.file) {
+      fs.unlinkSync(req.file.path); // delete uploaded file on error
+    }
     // Duplicate email will cause a Mongo error because of unique index
     res.status(400).json({ message: err.message });
   }
